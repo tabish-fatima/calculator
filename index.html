@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Advance Calculator</title>
+  <link rel="stylesheet" href="style.css" />
+ 
+</head>
+<body>
+  <div class="calculator">
+    <div class="topbar">
+      <div class="brand">
+        <h1>Smart Calculator</h1>
+        <p>Clean UI • Keyboard ready • Portfolio friendly</p>
+      </div>
+      <button class="theme-toggle" id="themeToggle" aria-label="Toggle theme">☀️</button>
+    </div>
+
+    <div class="screen">
+      <div class="history" id="history">&nbsp;</div>
+      <input id="display" class="display" type="text" value="0" readonly />
+    </div>
+
+    <div class="buttons">
+      <button class="danger" data-action="clear-all">AC</button>
+      <button data-action="clear-entry">CE</button>
+      <button data-action="percent">%</button>
+      <button class="operator" data-action="operator" data-value="/">÷</button>
+
+      <button data-action="digit" data-value="7">7</button>
+      <button data-action="digit" data-value="8">8</button>
+      <button data-action="digit" data-value="9">9</button>
+      <button class="operator" data-action="operator" data-value="*">×</button>
+
+      <button data-action="digit" data-value="4">4</button>
+      <button data-action="digit" data-value="5">5</button>
+      <button data-action="digit" data-value="6">6</button>
+      <button class="operator" data-action="operator" data-value="-">−</button>
+
+      <button data-action="digit" data-value="1">1</button>
+      <button data-action="digit" data-value="2">2</button>
+      <button data-action="digit" data-value="3">3</button>
+      <button class="operator" data-action="operator" data-value="+">+</button>
+
+      <button data-action="sign">±</button>
+      <button data-action="digit" data-value="0">0</button>
+      <button data-action="decimal">.</button>
+      <button class="accent" data-action="equals">=</button>
+    </div>
+
+  </div>
+
+  <script>
+    const display = document.getElementById('display');
+    const history = document.getElementById('history');
+    const themeToggle = document.getElementById('themeToggle');
+    const body = document.body;
+
+    const state = {
+      current: '0',
+      previous: null,
+      operator: null,
+      overwrite: false,
+      theme: 'dark'
+    };
+
+    function formatNumber(value) {
+      if (value === 'Error') return value;
+      const number = Number(value);
+      if (!Number.isFinite(number)) return 'Error';
+      return new Intl.NumberFormat('en-US', {
+        maximumFractionDigits: 10
+      }).format(number);
+    }
+
+    function getOperatorSymbol(op) {
+      return { '/': '÷', '*': '×', '-': '−', '+': '+' }[op] || op;
+    }
+
+    function updateDisplay() {
+      display.value = state.current === 'Error' ? 'Error' : formatNumber(state.current);
+      history.textContent =
+        state.previous !== null && state.operator
+          ? `${formatNumber(state.previous)} ${getOperatorSymbol(state.operator)}`
+          : '\u00A0';
+    }
+
+    function resetAll() {
+      state.current = '0';
+      state.previous = null;
+      state.operator = null;
+      state.overwrite = false;
+      updateDisplay();
+    }
+
+    function clearEntry() {
+      state.current = '0';
+      updateDisplay();
+    }
+
+    function inputDigit(digit) {
+      if (state.current === 'Error') resetAll();
+
+      if (state.overwrite) {
+        state.current = digit;
+        state.overwrite = false;
+        updateDisplay();
+        return;
+      }
+
+      state.current = state.current === '0' ? digit : state.current + digit;
+      updateDisplay();
+    }
+
+    function inputDecimal() {
+      if (state.current === 'Error') resetAll();
+
+      if (state.overwrite) {
+        state.current = '0.';
+        state.overwrite = false;
+        updateDisplay();
+        return;
+      }
+
+      if (!state.current.includes('.')) {
+        state.current += '.';
+        updateDisplay();
+      }
+    }
+
+    function chooseOperator(nextOperator) {
+      if (state.current === 'Error') return;
+
+      if (state.operator && !state.overwrite) {
+        compute();
+      }
+
+      state.previous = state.current;
+      state.operator = nextOperator;
+      state.overwrite = true;
+      updateDisplay();
+    }
+
+    function compute() {
+      const prev = Number(state.previous);
+      const current = Number(state.current);
+
+      if (!state.operator || state.previous === null || Number.isNaN(current)) return;
+
+      let result;
+
+      switch (state.operator) {
+        case '+':
+          result = prev + current;
+          break;
+        case '-':
+          result = prev - current;
+          break;
+        case '*':
+          result = prev * current;
+          break;
+        case '/':
+          if (current === 0) {
+            state.current = 'Error';
+            state.previous = null;
+            state.operator = null;
+            state.overwrite = true;
+            updateDisplay();
+            return;
+          }
+          result = prev / current;
+          break;
+        default:
+          return;
+      }
+
+      state.current = Number.isFinite(result) ? result.toString() : 'Error';
+      state.previous = null;
+      state.operator = null;
+      state.overwrite = true;
+      updateDisplay();
+    }
+
+    function applyPercent() {
+      if (state.current === 'Error') return;
+      state.current = (Number(state.current) / 100).toString();
+      updateDisplay();
+    }
+
+    function toggleSign() {
+      if (state.current === '0' || state.current === 'Error') return;
+      state.current = (Number(state.current) * -1).toString();
+      updateDisplay();
+    }
+
+    function backspace() {
+      if (state.overwrite || state.current === 'Error') {
+        state.current = '0';
+        state.overwrite = false;
+        updateDisplay();
+        return;
+      }
+
+      state.current = state.current.length <= 1 ? '0' : state.current.slice(0, -1);
+      updateDisplay();
+    }
+
+    document.querySelector('.buttons').addEventListener('click', (event) => {
+      const button = event.target.closest('button');
+      if (!button) return;
+
+      const { action, value } = button.dataset;
+
+      if (action === 'digit') inputDigit(value);
+      if (action === 'decimal') inputDecimal();
+      if (action === 'operator') chooseOperator(value);
+      if (action === 'equals') compute();
+      if (action === 'clear-all') resetAll();
+      if (action === 'clear-entry') clearEntry();
+      if (action === 'percent') applyPercent();
+      if (action === 'sign') toggleSign();
+    });
+
+    document.addEventListener('keydown', (event) => {
+      const { key } = event;
+
+      if (/^[0-9]$/.test(key)) inputDigit(key);
+      if (key === '.') inputDecimal();
+      if (['+', '-', '*', '/'].includes(key)) chooseOperator(key);
+
+      if (key === 'Enter' || key === '=') {
+        event.preventDefault();
+        compute();
+      }
+
+      if (key === 'Backspace') {
+        event.preventDefault();
+        backspace();
+      }
+
+      if (key === 'Escape') resetAll();
+      if (key === '%') applyPercent();
+    });
+
+    themeToggle.addEventListener('click', () => {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      body.classList.toggle('light', state.theme === 'light');
+      themeToggle.textContent = state.theme === 'light' ? '🌙' : '☀️';
+    });
+
+    updateDisplay();
+  </script>
+</body>
+</html>
